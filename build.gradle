@@ -1,0 +1,109 @@
+// Zoo Mode — one small standalone NeoForge client mod.
+//
+// Base: Minecraft 26.4 / NeoForge 26.4.0.25-beta / JDK 25 / Gradle 9.2.1 / ModDevGradle
+// 2.0.150. Zoo Mode lets an AI operate a normal rendered dev client through a loopback HTTP
+// control plane. Launch it with the ordinary dev runClient.
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.150'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+    exclude('**/*.bbmodel')
+    exclude('src/generated/**/.cache')
+}
+
+repositories {
+    mavenCentral()
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+
+            // Explicit activation gate. The Java code checks this system property and stays inert
+            // when it is absent/false. This project's dev client sets it from the Gradle property
+            // zooMode (default true); another dev client that loads the mod must set
+            // -Dzoomode.enabled=true itself. Disable here with: -PzooMode=false
+            def zooMode = providers.gradleProperty('zooMode').orElse('true').get()
+            systemProperty 'zoomode.enabled', zooMode
+
+            // Optional control-plane port. The runtime default is 25567 (see ZooModeConfig).
+            def zooPort = providers.gradleProperty('zooPort').orNull
+            if (zooPort != null && !zooPort.trim().isEmpty()) {
+                systemProperty 'zoomode.http.port', zooPort.trim()
+            }
+
+            // QuickPlay into run/saves/<zooWorld> (default zoo_smoke) when the world exists.
+            // Missing worlds fall back to the normal title screen.
+            def worldName = providers.gradleProperty('zooWorld').orNull
+            if (worldName == null || worldName.trim().isEmpty()) {
+                worldName = 'zoo_smoke'
+            }
+            worldName = worldName.trim()
+            if (!(worldName ==~ /[A-Za-z0-9._-]+/)) {
+                throw new GradleException("zooWorld must be a single save-folder name, got: ${worldName}")
+            }
+            def worldDir = layout.projectDirectory.dir("run/saves/${worldName}").asFile
+            if (worldDir.isDirectory()) {
+                programArguments.addAll('--quickPlaySingleplayer', worldName)
+            }
+
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    // The transport tests parse the HTTP responses with Gson. Gson is present in the
+    // Minecraft/NeoForge compile+runtime classpath, but the standalone JUnit test
+    // compile classpath did not include it; declare it for tests only.
+    testImplementation platform('org.junit:junit-bom:5.14.4')
+    testImplementation 'com.google.code.gson:gson:2.15.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

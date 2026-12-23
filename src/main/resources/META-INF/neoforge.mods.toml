@@ -1,0 +1,30 @@
+# Zoo Mode: a standalone NeoForge client mod.
+# Keep modId/version/displayName in sync with gradle.properties.
+license="AGPL-3.0-only"
+issueTrackerURL="https://github.com/Slarper/zoo-mode/issues"
+
+[[mods]]
+modId="zoomode"
+version="0.1.0"
+displayName="Zoo Mode"
+displayURL="https://github.com/Slarper/zoo-mode"
+authors="Slarper"
+description='''
+Zoo Mode is a standalone NeoForge client mod that lets an AI operate a normal
+rendered Minecraft client through a loopback HTTP control plane while local
+keyboard and mouse input is isolated.
+'''
+
+[[dependencies.zoomode]]
+modId="neoforge"
+type="required"
+versionRange="[26.4.0.25-beta,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.zoomode]]
+modId="minecraft"
+type="required"
+versionRange="[26.4]"
+ordering="NONE"
+side="BOTH"
